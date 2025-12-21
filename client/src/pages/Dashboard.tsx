@@ -13,22 +13,102 @@ import {
   ArrowUpRight, 
   Loader2, 
   LayoutGrid,
-  List as ListIcon 
+  List as ListIcon,
+  Trash2,
+  Download,
+  CheckSquare,
+  Square
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export default function Dashboard() {
   const { data: transcripts, isLoading, isError } = useTranscripts();
   const [search, setSearch] = useState("");
   const [selectedTranscript, setSelectedTranscript] = useState<Transcript | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/transcripts/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/transcripts"] });
+      toast({ title: "Transcript deleted" });
+    }
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/transcripts");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/transcripts"] });
+      toast({ title: "All transcripts cleared" });
+      setSelectedIds([]);
+    }
+  });
 
   const filteredTranscripts = transcripts?.filter(t => 
     t.fileName.toLowerCase().includes(search.toLowerCase()) || 
     (t.transcription && t.transcription.toLowerCase().includes(search.toLowerCase()))
   );
+
+  const toggleSelect = (id: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filteredTranscripts?.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filteredTranscripts?.map(t => t.id) || []);
+    }
+  };
+
+  const exportAsCSV = () => {
+    if (selectedIds.length === 0) return;
+    
+    const selectedTranscripts = transcripts?.filter(t => selectedIds.includes(t.id)) || [];
+    
+    // CSV Header
+    let csvContent = "File Name,Creation Time,Status,Transcription\n";
+    
+    selectedTranscripts.forEach(t => {
+      // Strip HTML for CSV
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = t.transcription || "";
+      const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/"/g, '""');
+      
+      const row = [
+        `"${t.fileName}"`,
+        `"${format(new Date(t.creationTime), "yyyy-MM-dd HH:mm:ss")}"`,
+        `"${t.status}"`,
+        `"${plainText}"`
+      ].join(",");
+      csvContent += row + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `transcripts_export_${format(new Date(), "yyyyMMdd_HHmmss")}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-black/20">
@@ -67,14 +147,30 @@ export default function Dashboard() {
         {/* Transcripts List Section */}
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <h2 className="text-2xl font-display font-bold flex items-center gap-2">
-              Recent Transcripts
-              {transcripts && (
-                <span className="text-sm font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                  {transcripts.length}
-                </span>
+            <div className="flex items-center gap-4">
+              <h2 className="text-2xl font-display font-bold flex items-center gap-2">
+                Recent Transcripts
+                {transcripts && (
+                  <span className="text-sm font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                    {transcripts.length}
+                  </span>
+                )}
+              </h2>
+              {transcripts && transcripts.length > 0 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    if (confirm("Are you sure you want to clear all transcripts?")) {
+                      clearAllMutation.mutate();
+                    }
+                  }}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" /> Clear All
+                </Button>
               )}
-            </h2>
+            </div>
             
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <div className="relative w-full sm:w-64">
@@ -106,6 +202,32 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+
+          {/* Selection Toolbar */}
+          {filteredTranscripts && filteredTranscripts.length > 0 && (
+            <div className="flex items-center justify-between p-3 rounded-xl bg-primary/5 border border-primary/10 animate-in fade-in slide-in-from-top-2">
+              <div className="flex items-center gap-3">
+                <Checkbox 
+                  checked={selectedIds.length === filteredTranscripts.length && filteredTranscripts.length > 0}
+                  onCheckedChange={toggleSelectAll}
+                />
+                <span className="text-sm font-medium">
+                  {selectedIds.length} selected
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  disabled={selectedIds.length === 0}
+                  onClick={exportAsCSV}
+                  className="gap-2"
+                >
+                  <Download className="w-4 h-4" /> Export CSV
+                </Button>
+              </div>
+            </div>
+          )}
 
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
@@ -139,7 +261,8 @@ export default function Dashboard() {
                   onClick={() => setSelectedTranscript(item)}
                   className={cn(
                     "group relative bg-card border rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 hover:shadow-xl hover:border-primary/30",
-                    viewMode === 'list' ? "flex items-center p-4 gap-6" : "p-5 flex flex-col h-full"
+                    viewMode === 'list' ? "flex items-center p-4 gap-6" : "p-5 flex flex-col h-full",
+                    selectedIds.includes(item.id) && "border-primary/50 bg-primary/5"
                   )}
                 >
                   {/* Status Indicator Bar */}
@@ -150,16 +273,41 @@ export default function Dashboard() {
                     "bg-amber-400"
                   )} />
 
-                  <div className={cn("flex justify-between items-start mb-3", viewMode === 'list' && "mb-0 flex-1")}>
-                    <div className="space-y-1">
-                      <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
-                        {item.fileName}
-                      </h3>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {format(new Date(item.creationTime), "MMM d, h:mm a")}
-                      </p>
+                  <div className="absolute right-4 top-4 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirm("Delete this transcript?")) {
+                          deleteMutation.mutate(item.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  <div className={cn("flex items-start gap-3", viewMode === 'list' && "flex-1 items-center")}>
+                    <div onClick={(e) => toggleSelect(item.id, e)}>
+                      <Checkbox 
+                        checked={selectedIds.includes(item.id)}
+                        className="mt-1"
+                      />
                     </div>
-                    {viewMode === 'grid' && <StatusBadge status={item.status} />}
+                    
+                    <div className={cn("flex justify-between items-start mb-3 flex-1", viewMode === 'list' && "mb-0")}>
+                      <div className="space-y-1">
+                        <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-primary transition-colors">
+                          {item.fileName}
+                        </h3>
+                        <p className="text-xs text-muted-foreground font-mono">
+                          {format(new Date(item.creationTime), "MMM d, h:mm a")}
+                        </p>
+                      </div>
+                      {viewMode === 'grid' && <StatusBadge status={item.status} />}
+                    </div>
                   </div>
 
                   {viewMode === 'list' && <div className="hidden md:block"><StatusBadge status={item.status} /></div>}
@@ -175,9 +323,10 @@ export default function Dashboard() {
                     ) : item.status === 'error' ? (
                       <span className="text-destructive/80 italic">Error processing file</span>
                     ) : (
-                      <p className={cn(viewMode === 'grid' ? "line-clamp-3" : "line-clamp-1")}>
-                        {item.transcription || "No preview available"}
-                      </p>
+                      <div 
+                        className={cn(viewMode === 'grid' ? "line-clamp-3" : "line-clamp-1")}
+                        dangerouslySetInnerHTML={{ __html: item.transcription || "No preview available" }}
+                      />
                     )}
                   </div>
 
@@ -201,6 +350,12 @@ export default function Dashboard() {
         transcript={selectedTranscript} 
         open={!!selectedTranscript} 
         onOpenChange={(open) => !open && setSelectedTranscript(null)} 
+        onDelete={() => {
+          if (selectedTranscript) {
+            deleteMutation.mutate(selectedTranscript.id);
+            setSelectedTranscript(null);
+          }
+        }}
       />
     </div>
   );

@@ -36,6 +36,21 @@ export const api = {
         404: z.object({ message: z.string() }),
       },
     },
+    delete: {
+      method: "DELETE" as const,
+      path: "/api/transcripts/:id",
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: z.object({ message: z.string() }),
+      },
+    },
+    deleteAll: {
+      method: "DELETE" as const,
+      path: "/api/transcripts",
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
   },
   settings: {
     get: {

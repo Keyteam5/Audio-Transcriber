@@ -15,6 +15,8 @@ export interface IStorage {
   createTranscript(transcript: InsertTranscript): Promise<Transcript>;
   updateTranscriptStatus(id: number, status: string, transcription?: string, errorMessage?: string): Promise<Transcript>;
   updateTranscriptTranscription(id: number, transcription: string): Promise<Transcript>;
+  deleteTranscript(id: number): Promise<void>;
+  deleteAllTranscripts(): Promise<void>;
   getSettings(): Promise<Setting | undefined>;
   updateSettings(systemPrompt: string): Promise<Setting>;
 }
@@ -65,6 +67,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(transcripts.id, id))
       .returning();
     return updated;
+  }
+
+  async deleteTranscript(id: number): Promise<void> {
+    await db.delete(transcripts).where(eq(transcripts.id, id));
+  }
+
+  async deleteAllTranscripts(): Promise<void> {
+    await db.delete(transcripts);
   }
 
   async getSettings(): Promise<Setting | undefined> {

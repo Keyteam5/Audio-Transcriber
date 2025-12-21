@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Copy, Download, FileText, X, Save, Loader2 } from "lucide-react";
+import { Copy, Download, FileText, X, Save, Loader2, Trash2 } from "lucide-react";
 import { type Transcript } from "@shared/schema";
 import { format } from "date-fns";
 import { StatusBadge } from "./StatusBadge";
@@ -22,9 +22,10 @@ interface TranscriptDetailProps {
   transcript: Transcript | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDelete?: () => void;
 }
 
-export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptDetailProps) {
+export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: TranscriptDetailProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [editContent, setEditContent] = useState("");
@@ -107,6 +108,20 @@ export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptD
                 <StatusBadge status={transcript.status} />
               </DialogDescription>
             </div>
+            {onDelete && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:bg-destructive/10 -mt-2"
+                onClick={() => {
+                  if (confirm("Are you sure you want to delete this transcript?")) {
+                    onDelete();
+                  }
+                }}
+              >
+                <Trash2 className="w-5 h-5" />
+              </Button>
+            )}
           </div>
         </DialogHeader>
 

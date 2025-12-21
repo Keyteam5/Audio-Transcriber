@@ -59,6 +59,21 @@ export async function registerRoutes(
     res.json(updated);
   });
 
+  app.delete(api.transcripts.delete.path, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const transcript = await storage.getTranscript(id);
+    if (!transcript) {
+      return res.status(404).json({ message: "Transcript not found" });
+    }
+    await storage.deleteTranscript(id);
+    res.json({ success: true });
+  });
+
+  app.delete(api.transcripts.deleteAll.path, async (req, res) => {
+    await storage.deleteAllTranscripts();
+    res.json({ success: true });
+  });
+
   app.post(api.transcripts.upload.path, upload.array("files"), async (req, res) => {
     const files = req.files as Express.Multer.File[];
     if (!files || files.length === 0) {
