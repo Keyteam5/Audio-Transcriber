@@ -112,6 +112,61 @@ export default function Dashboard() {
     document.body.removeChild(link);
   };
 
+  const exportAsHTML = () => {
+    if (selectedIds.length === 0) return;
+    
+    const selectedTranscripts = transcripts?.filter(t => selectedIds.includes(t.id)) || [];
+    
+    // Build combined HTML document
+    let htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcripts Export - ${format(new Date(), "yyyy-MM-dd HH:mm")}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.6; color: #333; }
+    .transcript { margin-bottom: 3rem; padding-bottom: 2rem; border-bottom: 1px solid #eee; }
+    .transcript:last-child { border-bottom: none; }
+    .header { margin-bottom: 1rem; }
+    .filename { font-size: 1.25rem; font-weight: 600; color: #111; margin: 0; }
+    .meta { font-size: 0.875rem; color: #666; margin-top: 0.25rem; }
+    .content { background: #f9f9f9; padding: 1.5rem; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Transcripts Export</h1>
+  <p style="color: #666;">Exported on ${format(new Date(), "MMMM d, yyyy 'at' h:mm a")}</p>
+`;
+
+    selectedTranscripts.forEach(t => {
+      htmlContent += `
+  <div class="transcript">
+    <div class="header">
+      <h2 class="filename">${t.fileName}</h2>
+      <p class="meta">Created: ${format(new Date(t.creationTime), "MMMM d, yyyy 'at' h:mm a")} | Status: ${t.status}</p>
+    </div>
+    <div class="content">
+      ${t.transcription || "<em>No transcription available</em>"}
+    </div>
+  </div>
+`;
+    });
+
+    htmlContent += `
+</body>
+</html>`;
+
+    const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `transcripts_export_${format(new Date(), "yyyyMMdd_HHmmss")}.html`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-black/20">
       {/* Header Section */}
@@ -224,8 +279,19 @@ export default function Dashboard() {
                   disabled={selectedIds.length === 0}
                   onClick={exportAsCSV}
                   className="gap-2"
+                  data-testid="button-export-csv"
                 >
                   <Download className="w-4 h-4" /> Export CSV
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  disabled={selectedIds.length === 0}
+                  onClick={exportAsHTML}
+                  className="gap-2"
+                  data-testid="button-export-html"
+                >
+                  <Download className="w-4 h-4" /> Export HTML
                 </Button>
               </div>
             </div>
