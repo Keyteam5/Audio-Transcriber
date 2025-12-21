@@ -113,6 +113,42 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  // OCR endpoint for screenshot text extraction
+  app.post("/api/ocr", async (req, res) => {
+    try {
+      const { imageData, mimeType } = req.body;
+      
+      if (!imageData || !mimeType) {
+        return res.status(400).json({ message: "Image data and mimeType are required" });
+      }
+      
+      // Use Gemini vision to extract text from the image
+      const response = await genAI.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: "Extract all text from this screenshot. Return only the raw text content, preserving the original formatting and structure as much as possible. Do not add any commentary or explanations." },
+              {
+                inlineData: {
+                  data: imageData,
+                  mimeType: mimeType,
+                },
+              },
+            ],
+          },
+        ],
+      });
+      
+      const extractedText = response.text || "";
+      res.json({ text: extractedText });
+    } catch (error: any) {
+      console.error("OCR error:", error);
+      res.status(500).json({ message: error.message || "OCR processing failed" });
+    }
+  });
+
   app.post(api.transcripts.upload.path, upload.array("files"), async (req, res) => {
     const files = req.files as Express.Multer.File[];
     if (!files || files.length === 0) {
