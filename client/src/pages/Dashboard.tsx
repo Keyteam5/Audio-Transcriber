@@ -83,19 +83,21 @@ export default function Dashboard() {
     const selectedTranscripts = transcripts?.filter(t => selectedIds.includes(t.id)) || [];
     
     // CSV Header
-    let csvContent = "File Name,Creation Time,Status,Transcription\n";
+    let csvContent = "File Name,Creation Time,Status,Plain Text,Rich Text (HTML)\n";
     
     selectedTranscripts.forEach(t => {
-      // Strip HTML for CSV
+      // Strip HTML for plain text column
       const tempDiv = document.createElement("div");
       tempDiv.innerHTML = t.transcription || "";
       const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/"/g, '""');
+      const richText = (t.transcription || "").replace(/"/g, '""');
       
       const row = [
         `"${t.fileName}"`,
         `"${format(new Date(t.creationTime), "yyyy-MM-dd HH:mm:ss")}"`,
         `"${t.status}"`,
-        `"${plainText}"`
+        `"${plainText}"`,
+        `"${richText}"`
       ].join(",");
       csvContent += row + "\n";
     });

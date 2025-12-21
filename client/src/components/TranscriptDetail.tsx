@@ -67,9 +67,8 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
     }
   };
 
-  const handleDownload = () => {
+  const handleDownloadText = () => {
     if (!editContent) return;
-    // Strip HTML for plain text download
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = editContent;
     const plainText = tempDiv.textContent || tempDiv.innerText || "";
@@ -78,6 +77,22 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
     const a = document.createElement("a");
     a.href = url;
     a.download = `${transcript.fileName}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadMD = () => {
+    if (!editContent) return;
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = editContent;
+    const plainText = tempDiv.textContent || tempDiv.innerText || "";
+    const blob = new Blob([plainText], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${transcript.fileName}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -182,11 +197,19 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
             </Button>
             <Button 
               variant="outline" 
-              onClick={handleDownload} 
+              onClick={handleDownloadText} 
               disabled={!editContent}
               className="gap-2"
             >
-              <Download className="w-4 h-4" /> Download
+              <Download className="w-4 h-4" /> .txt
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleDownloadMD} 
+              disabled={!editContent}
+              className="gap-2"
+            >
+              <Download className="w-4 h-4" /> .md
             </Button>
           </div>
           <div className="flex gap-2">
