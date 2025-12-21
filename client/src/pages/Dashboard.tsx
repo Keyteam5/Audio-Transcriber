@@ -31,7 +31,7 @@ export default function Dashboard() {
   const { data: transcripts, isLoading, isError } = useTranscripts();
   const [search, setSearch] = useState("");
   const [selectedTranscript, setSelectedTranscript] = useState<Transcript | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
