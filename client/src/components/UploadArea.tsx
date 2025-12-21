@@ -70,18 +70,18 @@ export function UploadArea() {
         )}
       >
         <input {...getInputProps()} />
-        <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+        <div className="flex flex-col items-center justify-center py-6 px-4 text-center">
           <div className={cn(
-            "p-4 rounded-full mb-4 transition-colors duration-300",
+            "p-2 rounded-full mb-2 transition-colors duration-300",
             isDragActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground group-hover:text-primary group-hover:bg-primary/5"
           )}>
-            <UploadCloud className="w-8 h-8" />
+            <UploadCloud className="w-6 h-6" />
           </div>
-          <h3 className="text-lg font-bold font-display text-foreground">
+          <h3 className="text-sm font-bold font-display text-foreground">
             {isDragActive ? "Drop audio files here" : "Upload Audio Files"}
           </h3>
-          <p className="mt-2 text-sm text-muted-foreground max-w-xs mx-auto">
-            Drag and drop .wav files here, or click to select files for batch processing.
+          <p className="mt-1 text-xs text-muted-foreground max-w-xs mx-auto">
+            Drag and drop .wav files, or click to select.
           </p>
         </div>
       </div>

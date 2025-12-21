@@ -48,6 +48,17 @@ export async function registerRoutes(
     res.json(settings);
   });
 
+  app.patch(api.transcripts.update.path, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const { transcription } = req.body;
+    const transcript = await storage.getTranscript(id);
+    if (!transcript) {
+      return res.status(404).json({ message: "Transcript not found" });
+    }
+    const updated = await storage.updateTranscriptTranscription(id, transcription);
+    res.json(updated);
+  });
+
   app.post(api.transcripts.upload.path, upload.array("files"), async (req, res) => {
     const files = req.files as Express.Multer.File[];
     if (!files || files.length === 0) {

@@ -55,10 +55,10 @@ export default function Dashboard() {
         {/* Upload Section */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-display font-bold">New Transcription</h2>
+            <h2 className="text-lg font-display font-bold">New Transcription</h2>
           </div>
           <div className="p-1 rounded-2xl bg-gradient-to-r from-primary/10 via-accent/10 to-primary/5 p-[1px]">
-            <div className="bg-card rounded-2xl p-6 shadow-sm">
+            <div className="bg-card rounded-2xl p-4 shadow-sm">
               <UploadArea />
             </div>
           </div>

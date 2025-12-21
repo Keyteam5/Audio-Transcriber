@@ -11,6 +11,10 @@ export const transcripts = pgTable("transcripts", {
   errorMessage: text("error_message"),
 });
 
+export const updateTranscriptTranscriptionSchema = z.object({
+  transcription: z.string(),
+});
+
 export const settings = pgTable("settings", {
   id: serial("id").primaryKey(),
   key: text("key").notNull().unique(), // e.g., 'transcription_config'

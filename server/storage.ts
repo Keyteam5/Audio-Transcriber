@@ -14,6 +14,7 @@ export interface IStorage {
   getTranscript(id: number): Promise<Transcript | undefined>;
   createTranscript(transcript: InsertTranscript): Promise<Transcript>;
   updateTranscriptStatus(id: number, status: string, transcription?: string, errorMessage?: string): Promise<Transcript>;
+  updateTranscriptTranscription(id: number, transcription: string): Promise<Transcript>;
   getSettings(): Promise<Setting | undefined>;
   updateSettings(systemPrompt: string): Promise<Setting>;
 }
@@ -52,6 +53,15 @@ export class DatabaseStorage implements IStorage {
         transcription,
         errorMessage,
       })
+      .where(eq(transcripts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateTranscriptTranscription(id: number, transcription: string): Promise<Transcript> {
+    const [updated] = await db
+      .update(transcripts)
+      .set({ transcription })
       .where(eq(transcripts.id, id))
       .returning();
     return updated;

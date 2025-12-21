@@ -7,11 +7,16 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Copy, Download, FileText, X } from "lucide-react";
+import { Copy, Download, FileText, X, Save, Loader2 } from "lucide-react";
 import { type Transcript } from "@shared/schema";
 import { format } from "date-fns";
 import { StatusBadge } from "./StatusBadge";
 import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
+import ReactQuill from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 interface TranscriptDetailProps {
   transcript: Transcript | null;
@@ -21,19 +26,53 @@ interface TranscriptDetailProps {
 
 export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptDetailProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [editContent, setEditContent] = useState("");
+
+  useEffect(() => {
+    if (transcript?.transcription) {
+      setEditContent(transcript.transcription);
+    }
+  }, [transcript]);
+
+  const updateMutation = useMutation({
+    mutationFn: async (content: string) => {
+      const res = await apiRequest("PATCH", `/api/transcripts/${transcript?.id}`, { transcription: content });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/transcripts"] });
+      toast({ title: "Transcript saved successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "Failed to save", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    }
+  });
 
   if (!transcript) return null;
 
   const handleCopy = () => {
-    if (transcript.transcription) {
-      navigator.clipboard.writeText(transcript.transcription);
+    if (editContent) {
+      // Strip HTML tags for plain text copy
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = editContent;
+      const plainText = tempDiv.textContent || tempDiv.innerText || "";
+      navigator.clipboard.writeText(plainText);
       toast({ title: "Copied to clipboard" });
     }
   };
 
   const handleDownload = () => {
-    if (!transcript.transcription) return;
-    const blob = new Blob([transcript.transcription], { type: "text/plain" });
+    if (!editContent) return;
+    // Strip HTML for plain text download
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = editContent;
+    const plainText = tempDiv.textContent || tempDiv.innerText || "";
+    const blob = new Blob([plainText], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -44,9 +83,18 @@ export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptD
     URL.revokeObjectURL(url);
   };
 
+  const quillModules = {
+    toolbar: [
+      [{ 'header': [1, 2, 3, false] }],
+      ['bold', 'italic', 'underline', 'strike'],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ],
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl h-[80vh] flex flex-col p-0 gap-0 overflow-hidden bg-background/95 backdrop-blur-lg border-border/50">
+      <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0 gap-0 overflow-hidden bg-background/95 backdrop-blur-lg border-border/50">
         <DialogHeader className="p-6 pb-4 border-b bg-muted/20">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
@@ -62,7 +110,7 @@ export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptD
           </div>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 p-6">
+        <div className="flex-1 overflow-hidden flex flex-col">
           {transcript.status === 'processing' ? (
             <div className="flex flex-col items-center justify-center h-full py-12 text-center opacity-60">
               <div className="w-12 h-12 mb-4 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
@@ -70,38 +118,79 @@ export function TranscriptDetail({ transcript, open, onOpenChange }: TranscriptD
               <p className="text-sm text-muted-foreground">The AI is generating your transcript.</p>
             </div>
           ) : transcript.status === 'error' ? (
-            <div className="p-6 rounded-xl bg-destructive/5 border border-destructive/20 text-destructive">
+            <div className="p-6 m-6 rounded-xl bg-destructive/5 border border-destructive/20 text-destructive">
               <h4 className="font-semibold mb-2">Transcription Failed</h4>
               <p>{transcript.errorMessage || "An unknown error occurred during processing."}</p>
             </div>
           ) : (
-            <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none font-body">
-              <div className="whitespace-pre-wrap leading-relaxed">
-                {transcript.transcription || "No transcription content available."}
-              </div>
+            <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-950">
+              <ReactQuill 
+                theme="snow"
+                value={editContent}
+                onChange={setEditContent}
+                modules={quillModules}
+                className="flex-1 flex flex-col h-full quill-editor-container"
+              />
+              <style>{`
+                .quill-editor-container .ql-container {
+                  flex: 1;
+                  overflow-y: auto;
+                  font-size: 1rem;
+                  line-height: 1.6;
+                }
+                .quill-editor-container .ql-editor {
+                  min-height: 100%;
+                }
+                .quill-editor-container .ql-toolbar {
+                  border-top: none;
+                  border-left: none;
+                  border-right: none;
+                  background: var(--muted);
+                  position: sticky;
+                  top: 0;
+                  z-index: 10;
+                }
+              `}</style>
             </div>
           )}
-        </ScrollArea>
+        </div>
 
-        <div className="p-4 border-t bg-muted/20 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-          <Button 
-            variant="outline" 
-            onClick={handleCopy} 
-            disabled={!transcript.transcription}
-            className="gap-2"
-          >
-            <Copy className="w-4 h-4" /> Copy Text
-          </Button>
-          <Button 
-            onClick={handleDownload} 
-            disabled={!transcript.transcription}
-            className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            <Download className="w-4 h-4" /> Download .txt
-          </Button>
+        <div className="p-4 border-t bg-muted/20 flex items-center justify-between">
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleCopy} 
+              disabled={!editContent}
+              className="gap-2"
+            >
+              <Copy className="w-4 h-4" /> Copy
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleDownload} 
+              disabled={!editContent}
+              className="gap-2"
+            >
+              <Download className="w-4 h-4" /> Download
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => updateMutation.mutate(editContent)} 
+              disabled={updateMutation.isPending || !transcript || transcript.status !== 'completed'}
+              className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {updateMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              Save Changes
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
