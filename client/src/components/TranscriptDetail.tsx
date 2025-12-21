@@ -7,12 +7,12 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Copy, Download, FileText, X, Save, Loader2, Trash2, ScanText } from "lucide-react";
+import { Copy, Download, FileText, X, Save, Loader2, Trash2 } from "lucide-react";
 import { type Transcript } from "@shared/schema";
 import { format } from "date-fns";
 import { StatusBadge } from "./StatusBadge";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import ReactQuill from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -53,71 +53,6 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
       });
     }
   });
-
-  const ocrMutation = useMutation({
-    mutationFn: async (imageData: { data: string; mimeType: string }) => {
-      const res = await apiRequest("POST", "/api/ocr", { 
-        imageData: imageData.data, 
-        mimeType: imageData.mimeType 
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      if (data.text) {
-        // Prepend OCR text to the current content
-        const ocrSection = `<p><strong>--- OCR Extract ---</strong></p><p>${data.text.replace(/\n/g, '</p><p>')}</p><p><strong>--- End OCR ---</strong></p><br/>`;
-        setEditContent(ocrSection + editContent);
-        toast({ title: "OCR text added to transcript" });
-      }
-    },
-    onError: (error: Error) => {
-      toast({ 
-        title: "OCR failed", 
-        description: error.message,
-        variant: "destructive" 
-      });
-    }
-  });
-
-  // Handle paste events for OCR
-  const handlePaste = useCallback((e: ClipboardEvent) => {
-    console.log("Paste event detected");
-    const items = e.clipboardData?.items;
-    if (!items) {
-      console.log("No clipboard items");
-      return;
-    }
-
-    console.log("Clipboard items count:", items.length);
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      console.log("Item type:", item.type);
-      if (item.type.startsWith('image/')) {
-        e.preventDefault();
-        const blob = item.getAsFile();
-        if (blob) {
-          console.log("Got blob, size:", blob.size);
-          const reader = new FileReader();
-          reader.onload = () => {
-            const result = reader.result as string;
-            console.log("FileReader result length:", result?.length);
-            const base64 = result.split(',')[1];
-            console.log("Base64 length:", base64?.length, "mimeType:", item.type);
-            ocrMutation.mutate({ data: base64, mimeType: item.type });
-          };
-          reader.readAsDataURL(blob);
-        }
-        break;
-      }
-    }
-  }, [ocrMutation, editContent]);
-
-  useEffect(() => {
-    if (open && transcript?.status === 'completed') {
-      document.addEventListener('paste', handlePaste);
-      return () => document.removeEventListener('paste', handlePaste);
-    }
-  }, [open, transcript?.status, handlePaste]);
 
   if (!transcript) return null;
 
@@ -255,16 +190,6 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
             </div>
           ) : (
             <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-slate-950">
-              {ocrMutation.isPending && (
-                <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary text-sm">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing screenshot OCR...</span>
-                </div>
-              )}
-              <div className="flex items-center gap-2 px-4 py-1 bg-muted/50 text-muted-foreground text-xs border-b">
-                <ScanText className="w-3 h-3" />
-                <span>Paste a screenshot (Ctrl+V / Cmd+V) to OCR and add text to the beginning</span>
-              </div>
               <ReactQuill 
                 theme="snow"
                 value={editContent}
