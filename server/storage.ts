@@ -1,38 +1,87 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  transcripts,
+  settings,
+  type Transcript,
+  type InsertTranscript,
+  type Setting,
+  type InsertSetting,
+} from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getTranscripts(): Promise<Transcript[]>;
+  getTranscript(id: number): Promise<Transcript | undefined>;
+  createTranscript(transcript: InsertTranscript): Promise<Transcript>;
+  updateTranscriptStatus(id: number, status: string, transcription?: string, errorMessage?: string): Promise<Transcript>;
+  getSettings(): Promise<Setting | undefined>;
+  updateSettings(systemPrompt: string): Promise<Setting>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getTranscripts(): Promise<Transcript[]> {
+    return await db.select().from(transcripts).orderBy(desc(transcripts.creationTime));
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getTranscript(id: number): Promise<Transcript | undefined> {
+    const [transcript] = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.id, id));
+    return transcript;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createTranscript(insertTranscript: InsertTranscript): Promise<Transcript> {
+    const [transcript] = await db
+      .insert(transcripts)
+      .values(insertTranscript)
+      .returning();
+    return transcript;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateTranscriptStatus(
+    id: number,
+    status: string,
+    transcription?: string,
+    errorMessage?: string
+  ): Promise<Transcript> {
+    const [updated] = await db
+      .update(transcripts)
+      .set({
+        status,
+        transcription,
+        errorMessage,
+      })
+      .where(eq(transcripts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getSettings(): Promise<Setting | undefined> {
+    const [setting] = await db
+      .select()
+      .from(settings)
+      .where(eq(settings.key, "transcription_config"));
+    return setting;
+  }
+
+  async updateSettings(systemPrompt: string): Promise<Setting> {
+    const existing = await this.getSettings();
+    if (existing) {
+      const [updated] = await db
+        .update(settings)
+        .set({ systemPrompt })
+        .where(eq(settings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(settings)
+        .values({ key: "transcription_config", systemPrompt })
+        .returning();
+      return created;
+    }
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
