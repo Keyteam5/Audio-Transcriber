@@ -67,6 +67,19 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
     }
   };
 
+  const handleDownloadHTML = () => {
+    if (!editContent) return;
+    const blob = new Blob([editContent], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${transcript.fileName}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleDownloadText = () => {
     if (!editContent) return;
     const tempDiv = document.createElement("div");
@@ -194,6 +207,14 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
               className="gap-2"
             >
               <Copy className="w-4 h-4" /> Copy
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handleDownloadHTML} 
+              disabled={!editContent}
+              className="gap-2"
+            >
+              <Download className="w-4 h-4" /> .html
             </Button>
             <Button 
               variant="outline" 
