@@ -9,9 +9,9 @@ import path from "path";
 
 // Initialize Gemini using Replit AI Integrations
 const genAI = new GoogleGenAI({
-  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY || "dummy",
   httpOptions: {
-    apiVersion: "",
+    apiVersion: "", // Empty for Replit AI Integrations
     baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
   },
 });
@@ -66,6 +66,7 @@ export async function registerRoutes(
 
         const fileBuffer = fs.readFileSync(file.path);
         
+        // Use gemini-2.5-flash which is standard for Replit AI Integrations
         const response = await genAI.models.generateContent({
           model: "gemini-2.5-flash",
           contents: [
@@ -84,12 +85,14 @@ export async function registerRoutes(
           ],
         });
 
+        // The text property is available on the response object in the SDK wrapper used by Replit
         const text = response.text || "";
 
         await storage.updateTranscriptStatus(transcriptRecord.id, "completed", text);
       } catch (error: any) {
         console.error(`Error processing file ${file.originalname}:`, error);
-        await storage.updateTranscriptStatus(transcriptRecord.id, "error", undefined, error.message);
+        const errorMessage = error.message || "Unknown error during transcription";
+        await storage.updateTranscriptStatus(transcriptRecord.id, "error", undefined, errorMessage);
       } finally {
         fs.unlink(file.path, (err) => {
           if (err) console.error("Error deleting temp file:", err);
