@@ -116,9 +116,13 @@ export async function registerRoutes(
   // OCR endpoint for screenshot text extraction
   app.post("/api/ocr", async (req, res) => {
     try {
+      console.log("OCR request body keys:", Object.keys(req.body || {}));
+      console.log("OCR request body length:", JSON.stringify(req.body || {}).length);
+      
       const { imageData, mimeType } = req.body;
       
       if (!imageData || !mimeType) {
+        console.log("Missing data - imageData exists:", !!imageData, "mimeType exists:", !!mimeType);
         return res.status(400).json({ message: "Image data and mimeType are required" });
       }
       

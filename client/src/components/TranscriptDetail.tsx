@@ -81,18 +81,28 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
 
   // Handle paste events for OCR
   const handlePaste = useCallback((e: ClipboardEvent) => {
+    console.log("Paste event detected");
     const items = e.clipboardData?.items;
-    if (!items) return;
+    if (!items) {
+      console.log("No clipboard items");
+      return;
+    }
 
+    console.log("Clipboard items count:", items.length);
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
+      console.log("Item type:", item.type);
       if (item.type.startsWith('image/')) {
         e.preventDefault();
         const blob = item.getAsFile();
         if (blob) {
+          console.log("Got blob, size:", blob.size);
           const reader = new FileReader();
           reader.onload = () => {
-            const base64 = (reader.result as string).split(',')[1];
+            const result = reader.result as string;
+            console.log("FileReader result length:", result?.length);
+            const base64 = result.split(',')[1];
+            console.log("Base64 length:", base64?.length, "mimeType:", item.type);
             ocrMutation.mutate({ data: base64, mimeType: item.type });
           };
           reader.readAsDataURL(blob);
