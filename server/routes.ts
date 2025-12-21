@@ -171,5 +171,47 @@ export async function registerRoutes(
     res.json({ message: "Uploads started", count: files.length });
   });
 
+  // AI Chat endpoint for interacting with transcript content
+  app.post("/api/ai/chat", async (req, res) => {
+    try {
+      const { transcriptContent, userMessage } = req.body;
+      
+      if (!transcriptContent || !userMessage) {
+        return res.status(400).json({ error: "Missing transcriptContent or userMessage" });
+      }
+
+      // Strip HTML from transcript for cleaner AI context
+      const plainTextContent = transcriptContent.replace(/<[^>]*>/g, '');
+      
+      const systemPrompt = `You are a helpful assistant analyzing and answering questions about a transcript. Here is the transcript content:
+
+---
+${plainTextContent}
+---
+
+Please help the user with their question about this transcript. Be concise and helpful.`;
+
+      const response = await genAI.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: systemPrompt + "\n\nUser question: " + userMessage },
+            ],
+          },
+        ],
+      });
+
+      const rawText = response.text || "";
+      const htmlResponse = await convertMarkdownToHtml(rawText);
+      
+      res.json({ response: htmlResponse });
+    } catch (error: any) {
+      console.error("AI chat error:", error);
+      res.status(500).json({ error: error.message || "Failed to get AI response" });
+    }
+  });
+
   return httpServer;
 }

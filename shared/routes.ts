@@ -69,6 +69,20 @@ export const api = {
       },
     },
   },
+  ai: {
+    chat: {
+      method: "POST" as const,
+      path: "/api/ai/chat",
+      input: z.object({
+        transcriptContent: z.string(),
+        userMessage: z.string(),
+      }),
+      responses: {
+        200: z.object({ response: z.string() }),
+        500: z.object({ error: z.string() }),
+      },
+    },
+  },
 };
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {
