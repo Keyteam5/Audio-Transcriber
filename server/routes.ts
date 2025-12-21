@@ -6,6 +6,7 @@ import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 import fs from "fs";
 import path from "path";
+import { marked } from "marked";
 
 // Initialize Gemini using Replit AI Integrations
 const genAI = new GoogleGenAI({
@@ -112,9 +113,12 @@ export async function registerRoutes(
         });
 
         // The text property is available on the response object in the SDK wrapper used by Replit
-        const text = response.text || "";
+        const rawText = response.text || "";
+        
+        // Convert markdown to clean HTML
+        const cleanHtml = await marked.parse(rawText);
 
-        await storage.updateTranscriptStatus(transcriptRecord.id, "completed", text);
+        await storage.updateTranscriptStatus(transcriptRecord.id, "completed", cleanHtml);
       } catch (error: any) {
         console.error(`Error processing file ${file.originalname}:`, error);
         const errorMessage = error.message || "Unknown error during transcription";

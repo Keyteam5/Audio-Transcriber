@@ -69,7 +69,30 @@ export function TranscriptDetail({ transcript, open, onOpenChange, onDelete }: T
 
   const handleDownloadHTML = () => {
     if (!editContent) return;
-    const blob = new Blob([editContent], { type: "text/html" });
+    // Add basic HTML template for "clean" HTML download
+    const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${transcript.fileName} - Transcript</title>
+<style>
+  body { font-family: sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #333; }
+  h1, h2, h3 { color: #111; }
+  .metadata { color: #666; font-size: 0.9em; margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+</style>
+</head>
+<body>
+  <h1>${transcript.fileName}</h1>
+  <div class="metadata">
+    <p>Date: ${format(new Date(transcript.creationTime), "MMM d, yyyy 'at' h:mm a")}</p>
+  </div>
+  <div class="content">
+    ${editContent}
+  </div>
+</body>
+</html>`;
+    const blob = new Blob([htmlContent], { type: "text/html" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
