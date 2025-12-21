@@ -6,7 +6,45 @@ import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 import fs from "fs";
 import path from "path";
-import { marked } from "marked";
+import { spawn } from "child_process";
+
+// Helper function to convert markdown to HTML using Python's markdown library
+async function convertMarkdownToHtml(mdText: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const pythonProcess = spawn("python3", ["scripts/md_to_html.py"]);
+    
+    let output = "";
+    let errorOutput = "";
+    
+    pythonProcess.stdout.on("data", (data) => {
+      output += data.toString();
+    });
+    
+    pythonProcess.stderr.on("data", (data) => {
+      errorOutput += data.toString();
+    });
+    
+    pythonProcess.on("close", (code) => {
+      if (code === 0) {
+        resolve(output);
+      } else {
+        console.error("Python markdown conversion error:", errorOutput);
+        // Fall back to raw text if conversion fails
+        resolve(mdText);
+      }
+    });
+    
+    pythonProcess.on("error", (err) => {
+      console.error("Failed to start Python process:", err);
+      // Fall back to raw text if Python is unavailable
+      resolve(mdText);
+    });
+    
+    // Send markdown to Python script via stdin
+    pythonProcess.stdin.write(mdText);
+    pythonProcess.stdin.end();
+  });
+}
 
 // Initialize Gemini using Replit AI Integrations
 const genAI = new GoogleGenAI({
@@ -115,8 +153,8 @@ export async function registerRoutes(
         // The text property is available on the response object in the SDK wrapper used by Replit
         const rawText = response.text || "";
         
-        // Convert markdown to clean HTML
-        const cleanHtml = await marked.parse(rawText);
+        // Convert markdown to clean HTML using Python's markdown library
+        const cleanHtml = await convertMarkdownToHtml(rawText);
 
         await storage.updateTranscriptStatus(transcriptRecord.id, "completed", cleanHtml);
       } catch (error: any) {
