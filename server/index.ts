@@ -14,6 +14,7 @@ declare module "http" {
 
 app.use(
   express.json({
+    limit: '50mb', // Increased limit for base64 encoded images
     verify: (req, _res, buf) => {
       req.rawBody = buf;
     },
